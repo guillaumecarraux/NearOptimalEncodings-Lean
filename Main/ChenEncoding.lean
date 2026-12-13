@@ -38,10 +38,8 @@ def combineFormulas (f1 : CNF (V ⊕ Aux1)) (f2 : CNF (W ⊕ Aux2)) : CNF ((V⊕
   (f1.rename ((Sum.elim (inl∘inl) (inr∘inl))) ++ (f2.rename (Sum.elim (inl∘inr) (inr∘inr))))
 
 def chenFormula {Aux1 Aux2} n p q (hpq : n <= q*p) (hq : 0 < q) (f1 : CNF (Fin p ⊕ Aux1)) (f2 : CNF (Fin q ⊕ Aux2))
-  : CNF (Fin n ⊕ ((Fin p ⊕ Fin q) ⊕ (Aux1 ⊕ Aux2))) := recursiveEncoding (combineFormulas f1 f2) (chenH hpq hq)
+  : CNF (Fin n ⊕ ((Fin p ⊕ Fin q) ⊕ (Aux1 ⊕ Aux2))) := linkAuxiliaries (combineFormulas f1 f2) (chenH hpq hq)
 
-
--- proof sketch: both simply append both sides together. we have to rename appropriately and match both sides : use combinators
 theorem combinedFormulasEncodesChenG {p q} (f1 : CNF (Fin p ⊕ Aux1)) (f2 : CNF (Fin q ⊕ Aux2)) (f1Encodes : Encodes f1 (AMO p)) (f2Encodes : Encodes f2 (AMO q)) : Encodes (combineFormulas f1 f2) (chenG p q) := by
   unfold combineFormulas chenG Encodes at *
   intros tau
@@ -102,8 +100,8 @@ theorem ChenGDownwardClosed {p q : Nat} : DownwardClosed (chenG p q) := by
     rcases Hamo2 i j Hij with h | h; all_goals grind
 
 
--- (Gmeaning : ∀ tau Img, (∀ x, Img x = true ↔ ∃ i, tau i = true ∧ x ∈ h i) → (f tau ↔ g Img))
-theorem ChenGMeaning : ∀ (tau : Fin n → Bool) (Img : Fin p ⊕ Fin q → Bool),
+-- (Himage : ∀ tau Img, (∀ x, Img x = true ↔ ∃ i, tau i = true ∧ x ∈ h i) → (f tau ↔ g Img))
+theorem ChenHimage : ∀ (tau : Fin n → Bool) (Img : Fin p ⊕ Fin q → Bool),
 (∀ x, Img x = true ↔ ∃ i, tau i = true ∧ x ∈ chenH hpq hq i) → (AMO n tau ↔ chenG p q Img) := by
   -- tau: some assignment
   -- Img is the image of vars set by true, through h
@@ -126,8 +124,8 @@ theorem ChenGMeaning : ∀ (tau : Fin n → Bool) (Img : Fin p ⊕ Fin q → Boo
 
 
 theorem chenStepCorrect  (hpq : n <= q*p) (hq : 0 < q) (phi: CNF ((Fin p⊕Fin q) ⊕ Y)) (Hphi : Encodes phi (chenG p q)) :
-  Encodes (recursiveEncoding phi (chenH hpq hq)) (AMO n) :=
-  projectionLemma (AMO n) (chenH hpq hq) (chenG p q) phi ChenGDownwardClosed Hphi ChenGMeaning
+  Encodes (linkAuxiliaries phi (chenH hpq hq)) (AMO n) :=
+  projectionLemma (AMO n) (chenH hpq hq) (chenG p q) phi ChenGDownwardClosed Hphi ChenHimage
 
 
 -- it might apply to others too. in any way, we should make it general
@@ -204,7 +202,7 @@ def chenEncoding n : Encoding (AMO n) :=
 
 theorem chenFormulaSize {Aux1 Aux2} n p q (hpq : n <= q*p) (hq : 0 < q) (f1 : CNF (Fin p ⊕ Aux1)) (f2 : CNF (Fin q ⊕ Aux2)) :
   (chenFormula n p q hpq hq f1 f2).size = 2*n + f1.size + f2.size := by
-  simp[chenFormula, recursiveEncoding, CNF.size, combineFormulas, CNF.rename, chenH]
+  simp[chenFormula, linkAuxiliaries, CNF.size, combineFormulas, CNF.rename, chenH]
   grind
 
 

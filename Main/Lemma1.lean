@@ -6,19 +6,6 @@ import Main.ChenEncoding
 
  open Sum (inr inl)
 
--- this is wrong. I cant use chenEncoding as a black box..
--- that might be a lot of work TODO
--- -> check proof of lemma1 in appendix
--- I might need to redo all of chen's work.
-
--- todo also add a direct encoding for n ≤ 64.
-
-
--- rebuild this completely: define it from chenFormula. and reprove it as we did for Chen. this will make Aux type easier too.
--- this below is ugly af
-
-
-
 
 -- main: n+unit, aux: (V+W)+(Aux1+Aux2)
 def chenEncoding' n (Hn : n > 64) : Encoding (AMO' n) :=
@@ -51,7 +38,7 @@ def chenEncoding' n (Hn : n > 64) : Encoding (AMO' n) :=
   (Fin p⊕Fin q)⊕(E1.Aux⊕E2.Aux),
   base ++ extra,
   by sorry
-    -- first prove projection. then this is similar
+    -- first prove projection. then this is similar using same lemmas about linkAuxiliaries
   ⟩
 
 

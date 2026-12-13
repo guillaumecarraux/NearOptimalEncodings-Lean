@@ -176,16 +176,16 @@ theorem ME_G_DownwardClosed : DownwardClosed (V := Vertex) ME_G := by
   · intros i j k Hijk
     rcases Hamo2 i j k Hijk with h | h | h <;> grind[touched]
 
--- (Gmeaning : ∀ tau Img, (∀ x, Img x = true ↔ ∃ i, tau i = true ∧ x ∈ h i) → (f tau ↔ g Img))
--- theorem ChenGMeaning : ∀ (tau : Fin n → Bool) (Img : Fin p ⊕ Fin q → Bool), (∀ x, Img x = true ↔ ∃ i, tau i = true ∧ x ∈ chenH hpq hq i) → (AMO n tau ↔ chenG p q Img) := sorry -- todo
-theorem ME_G_Meaning (e : Fin n -> Edge) (He : indexEdges e) : ∀ (tau : Fin n -> Bool) (Img : Vertex -> Bool), (∀ x, Img x = true ↔ ∃ i, tau i = true ∧ x ∈ (ME_H e) i) → (AMO n tau ↔ ME_G Img) := sorry
+-- (Himage : ∀ tau Img, (∀ x, Img x = true ↔ ∃ i, tau i = true ∧ x ∈ h i) → (f tau ↔ g Img))
+-- theorem ChenHimage : ∀ (tau : Fin n → Bool) (Img : Fin p ⊕ Fin q → Bool), (∀ x, Img x = true ↔ ∃ i, tau i = true ∧ x ∈ chenH hpq hq i) → (AMO n tau ↔ chenG p q Img) := sorry -- todo
+theorem ME_G_Himage (e : Fin n -> Edge) (He : indexEdges e) : ∀ (tau : Fin n -> Bool) (Img : Vertex -> Bool), (∀ x, Img x = true ↔ ∃ i, tau i = true ∧ x ∈ (ME_H e) i) → (AMO n tau ↔ ME_G Img) := sorry
 
 def multipartiteEncoding (E': Encoding (AMO' q)) (E2 : Encoding (AtMost2 p)) (e : Fin n -> Edge) (He : indexEdges e) : Encoding (AMO n) :=
   let phiEnc := (encG (encGz E' E2))
   letI := phiEnc.auxFintype
   ⟨Vertex ⊕ phiEnc.Aux,
-  recursiveEncoding phiEnc.formula (ME_H e),
-  projectionLemma (AMO n) (ME_H e) ME_G phiEnc.formula ME_G_DownwardClosed phiEnc.encodes (ME_G_Meaning e He)⟩
+  linkAuxiliaries phiEnc.formula (ME_H e),
+  projectionLemma (AMO n) (ME_H e) ME_G phiEnc.formula ME_G_DownwardClosed phiEnc.encodes (ME_G_Himage e He)⟩
 
 -- open Classical in
 

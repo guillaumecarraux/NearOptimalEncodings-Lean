@@ -110,10 +110,9 @@ theorem AMO_image (f : Fin n -> Fin m) {tau : Fin n -> Bool} (h : AMO n tau) :
 -- and given: forall assignment tau, f(tau) ↔ g(h(x, s.t. tau x = true))
 -- then: f is encoded by: {forall x, forall v ∈ h(x), {¬x, v} and phi(v) (renamed appropriately)}
 
--- it first looks annoying that h provides a list and g needs to split it in two (e.g. col and row). but in practice the type of the list will be of type X⊕Y, so its simple to split them
 
---todo rename. thats not recursive, simply a step in recursion
-def recursiveEncoding (phi : CNF (V ⊕ Y)) (h : Fin n -> List V) : CNF (Fin n⊕(V⊕Y)) :=
+
+def linkAuxiliaries (phi : CNF (V ⊕ Y)) (h : Fin n -> List V) : CNF (Fin n⊕(V⊕Y)) :=
 (List.finRange n).flatMap (fun x =>
   (h x).map (fun v => [Lit.neg (inl x), Lit.pos ((inr∘inl) v)]))
   ++ phi.rename (Sum.elim (inr∘inl) (inr∘inr))
@@ -121,11 +120,11 @@ def recursiveEncoding (phi : CNF (V ⊕ Y)) (h : Fin n -> List V) : CNF (Fin n�
 -- we need 2 lemmas about recursive encoding
 
 -- 1. if sigma satisfies recEnc with tau => tau i → ∀v ∈ h i, sigma v (sigma is indeed implied by tau, through h)
-theorem RE_sound (phi : CNF (V ⊕ Y)) (h : Fin n -> List V)
-  (Hσ : (recursiveEncoding phi h).eval (Sum.elim τ σ)) :
+theorem LA_sound (phi : CNF (V ⊕ Y)) (h : Fin n -> List V)
+  (Hσ : (linkAuxiliaries phi h).eval (Sum.elim τ σ)) :
     ∀i, τ i → (∀v ∈ h i, σ (inl v)) := by
     intros i Hi v Hv
-    simp[recursiveEncoding, CNF.eval] at Hσ
+    simp[linkAuxiliaries, CNF.eval] at Hσ
     have ⟨Hsigma1, Hsigma2⟩ := Hσ
     specialize Hsigma1 i v Hv
     simp[Clause.eval, Lit.eval, Hi] at Hsigma1
@@ -136,13 +135,13 @@ theorem RE_sound (phi : CNF (V ⊕ Y)) (h : Fin n -> List V)
 -- then there is an auxiliary assignment `sigma` whose `V`-part is exactly `Img`
 -- (`sigma ∘ inl = Img`) and which satisfies the recursive encoding together with `tau`.
 
-theorem RE_complete (phi : CNF (V ⊕ Y)) (h : Fin n -> List V) (g : (V -> Bool) -> Prop)
+theorem LA_complete (phi : CNF (V ⊕ Y)) (h : Fin n -> List V) (g : (V -> Bool) -> Prop)
     (Hphi : Encodes phi g) (tau : Fin n -> Bool) (Img : V -> Bool)
     (Himg : ∀ x, Img x = true ↔ ∃ i, tau i = true ∧ x ∈ h i)
     (Hg : g Img) :
     ∃ σ : V ⊕ Y → Bool, (σ ∘ inl) = Img ∧
-      (recursiveEncoding phi h).eval (Sum.elim tau σ) := by
-  -- recursiveEncoding: full enc
+      (linkAuxiliaries phi h).eval (Sum.elim tau σ) := by
+  -- linkAuxiliaries: full enc
   -- auxiliarie are V and Y.
   -- sigma we search is over both auxiliaries.
   -- Img describes the V part. Hphi gives sigma for right part (Aux for recursive part)
@@ -151,14 +150,14 @@ theorem RE_complete (phi : CNF (V ⊕ Y)) (h : Fin n -> List V) (g : (V -> Bool)
   have ⟨sigmar, Hsigmar⟩ := (Hphi.mp Hg)
   refine ⟨Sum.elim Img sigmar, ?_⟩
   simp
-  simp[recursiveEncoding, evalAppend, evalRename]
+  simp[linkAuxiliaries, evalAppend, evalRename]
   constructor
   · simp[CNF.eval, Clause.eval, Lit.eval]
     grind
   · apply Hsigmar
 
 
-theorem recursiveEncodingSize (phi : CNF (V ⊕ Y)) (h : Fin n -> List V) : (recursiveEncoding phi h).size = ((List.finRange n).map (fun x => (h x).length)).sum + phi.size := by simp[recursiveEncoding, CNF.size, CNF.rename]
+theorem linkAuxiliariesSize (phi : CNF (V ⊕ Y)) (h : Fin n -> List V) : (linkAuxiliaries phi h).size = ((List.finRange n).map (fun x => (h x).length)).sum + phi.size := by simp[linkAuxiliaries, CNF.size, CNF.rename]
 
 
 
@@ -166,33 +165,28 @@ def DownwardClosed (g: (V -> Bool) -> Prop) : Prop := ∀S S': V -> Bool, g S �
 
 -- why is this helpful? it generalizes the recursive step for chen, bipartite, clique, multipartite and others
 
--- Gmeaning is the most important part. I still didnt quite fully get what it meant
+-- Himage is the most important part. I still didnt quite fully get what it meant
 theorem projectionLemma [DecidableEq V] (f : (Fin n -> Bool) -> Prop) (h : Fin n -> List (V)) (g : (V -> Bool) -> Prop) (phi : CNF (V ⊕ Y))
   (Hdc : DownwardClosed g)
   (Hphi : Encodes phi g)
-  (Gmeaning : ∀ tau Img, (∀ x, Img x = true ↔ ∃ i, tau i = true ∧ x ∈ h i) → (f tau ↔ g Img)) : Encodes (recursiveEncoding phi h) f := by
+  (Himage : ∀ tau Img, (∀ x, Img x = true ↔ ∃ i, tau i = true ∧ x ∈ h i) → (f tau ↔ g Img)) : Encodes (linkAuxiliaries phi h) f := by
   intros tau
   constructor
   · intros Htau
     sorry
   · intros Hsigma
     have ⟨sigma, Hsigma'⟩ := Hsigma
-    specialize Gmeaning tau (sigma ∘ inl)
+    specialize Himage tau (sigma ∘ inl)
     sorry
     -- skip now
 
-
-
--- i think we might need
-
-
-  -- follows from 2 lemmas about recursiveEncoding
+  -- follows from 2 lemmas about linkAuxiliaries
 
 
 --why is this true?
 
 -- => : determine v : (basically  h(tau=true)).
--- split cases on recursiveEncoding:
+-- split cases on linkAuxiliaries:
 -- 1. List.finRange... : maps vars to auxiliaries. it  has  to match v we  defined at start
 -- 2. phi.rename... : basically Hphi, renamed
 
@@ -200,6 +194,6 @@ theorem projectionLemma [DecidableEq V] (f : (Fin n -> Bool) -> Prop) (h : Fin n
 -- we can rebuild the meaning of vars from this. (e.g. AMO col ∧ AMO row => amo x by injectivity)
 -- but g is generalized. I guess we use Gdownwardclosed here, but Im not sure how.
 
--- not quite. we connect simply phi to g, then we need to connect g to f using Gmeaning and Gdc. how?
+-- not quite. we connect simply phi to g, then we need to connect g to f using Himage and Gdc. how?
 -- we need f tau. we get this from g (h(tau x=true)). maybe this is hard. but we can take a larger set, using Gdc!
 -- since we have phi, it will determine what is true in g -> probably larger than what we need above. ---missing step here.
