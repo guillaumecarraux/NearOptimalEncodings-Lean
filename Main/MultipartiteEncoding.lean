@@ -111,24 +111,30 @@ def ShiftMainAux [Fintype Z] (E : Encoding (X := (V⊕Z)) f) :
 theorem ME_G_Equivalence (α: Vertex → Bool) :  ME_G α ↔ ∃z, ME_Gz (Sum.elim α z) := by
   unfold ME_G ME_Gz
   constructor
-  · intros H
-    have ⟨H1, H2⟩ := H
+  · rintro ⟨H1, H2⟩
     refine ⟨touched α, ?_⟩
     simp only[fConj, ME_G1, ME_G2, ME_Gk]
     constructor
     · intros k
       simp[AMO', partMap, touched]
-      sorry
+      constructor
+      · simp [Function.comp_def, Sum.elim_inl]
+        apply H1
+      · grind[touched, AtMost2]
     · simp only[Sum.elim_comp_inr]
       exact H2
-  · intros H
-    simp only[fConj, ME_G1, ME_G2, ME_Gk] at H
-    have ⟨z, ⟨H1, H2⟩⟩ := H
+  · rintro ⟨z, ⟨H1, H2⟩⟩
+    simp only[partMap, ME_G1, ME_G2, ME_Gk] at *
     constructor
-    · sorry -- we need touched α <= z. either a lemma or inline
+    unfold AMO' at H1
+    simp [Function.comp_def, Sum.elim_inl] at H1
+    · intros k
+      specialize H1 k
+      grind
     · simp only [Sum.elim_comp_inr] at H2
-      sorry
-
+      simp[AMO', Function.comp_def, Sum.elim_inl] at H1
+      simp [AtMost2, touched, AMO] at *
+      grind
 
 --> AM2 will not be done. We assume its existence (and bound)
 
@@ -142,13 +148,27 @@ def encG1 (E : Encoding (AMO' q)) : Encoding (X:=(Vertex⊕Fin p)) ME_G1 :=
   letI := E.auxFintype
   ⟨Fin p × E.Aux,
    (List.finRange p).flatMap (fun k => E.formula.rename (Sum.elim (inl∘partMap k) (fun j => inr (k, j)))),
-   sorry⟩
+   by
+    have Hencodes := E.encodes
+    unfold ME_G1
+    simp[partMap, ME_Gk]
+    -- have H' := encodesRename (r := fun j => (,j)) Hencodes
+
+    -- grind[encodesRename]
+
+    -- not a very important thm
+    sorry
+   ⟩
 
 def encG2 (E : Encoding (AtMost2 p)) : Encoding (X:=(Vertex⊕Fin p)) ME_G2 :=
   letI := E.auxFintype
   ⟨E.Aux,
   E.formula.rename (Sum.map inr id),
-  sorry⟩
+  by
+    have Hencode := E.encodes
+    unfold ME_G2
+    grind[encodesRename]
+  ⟩
 
 def encGz (E': Encoding (AMO' q)) (E2 : Encoding (AtMost2 p)) : Encoding (X:=(Vertex⊕Fin p)) ME_Gz :=
   ConjunctionCombinator (encG1 E') (encG2 E2)
@@ -178,7 +198,28 @@ theorem ME_G_DownwardClosed : DownwardClosed (V := Vertex) ME_G := by
 
 -- (Himage : ∀ tau Img, (∀ x, Img x = true ↔ ∃ i, tau i = true ∧ x ∈ h i) → (f tau ↔ g Img))
 -- theorem ChenHimage : ∀ (tau : Fin n → Bool) (Img : Fin p ⊕ Fin q → Bool), (∀ x, Img x = true ↔ ∃ i, tau i = true ∧ x ∈ chenH hpq hq i) → (AMO n tau ↔ chenG p q Img) := sorry -- todo
-theorem ME_G_Himage (e : Fin n -> Edge) (He : indexEdges e) : ∀ (tau : Fin n -> Bool) (Img : Vertex -> Bool), (∀ x, Img x = true ↔ ∃ i, tau i = true ∧ x ∈ (ME_H e) i) → (AMO n tau ↔ ME_G Img) := sorry
+theorem ME_G_Himage (e : Fin n -> Edge) (He : indexEdges e) : ∀ (tau : Fin n -> Bool) (Img : Vertex -> Bool), (∀ x, Img x = true ↔ ∃ i, tau i = true ∧ x ∈ (ME_H e) i) → (AMO n tau ↔ ME_G Img) := by
+  intros tau img Himg
+  constructor
+  · grind[AMO, ME_G ,touched, indexEdges, AtMost2, ME_H]
+  ·
+    simp[ME_G, ME_H] at *
+    intros H1 H2 i j Hij
+    by_contra! Hcontra
+    -- here comes the important part
+    -- I need to use injectivity of e
+    -- get 2 edges e1 and e2 from (e i) and (e j)
+    -- get Himg for all 4 vertices
+    -- it can break in many ways : either 2 are in one part, or more than 2 parts are touched.
+
+    -- I want to skip this
+
+
+
+
+
+
+
 
 def multipartiteEncoding (E': Encoding (AMO' q)) (E2 : Encoding (AtMost2 p)) (e : Fin n -> Edge) (He : indexEdges e) : Encoding (AMO n) :=
   let phiEnc := (encG (encGz E' E2))
