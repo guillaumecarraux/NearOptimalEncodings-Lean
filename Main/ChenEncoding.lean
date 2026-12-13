@@ -1,4 +1,15 @@
-import Mathlib
+
+import Main.DirectEncoding
+import Mathlib.Algebra.Order.Ring.Star
+import Mathlib.Algebra.Order.Star.Int
+import Mathlib.Order.SuccPred.Nat
+import Mathlib.Tactic.IntervalCases
+import Mathlib.Tactic.Linarith.Lemmas
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.Ring.Basic
+import Mathlib.Tactic.Zify
+
 import Main.Main
 import Main.DirectEncoding
 
@@ -18,7 +29,7 @@ theorem chenRowCol_inj (hpq : n <= q*p) (hq : 0 < q) (Ha: chenRow hpq i = chenRo
   have h1 := Nat.div_add_mod i.val q
   have h2 := Nat.div_add_mod j.val q
   rw[Ha, Hb] at h1
-  omega  
+  omega
 
 def chenH (hpq : n <= q*p) (hq : 0 < q) : Fin n -> List (Fin p⊕Fin q) := fun x => [inl (chenRow hpq x), inr (chenCol hq x)]
 def chenG p q  : ((Fin p ⊕ Fin q) -> Bool) -> Prop := fun v => AMO p (v ∘ inl) ∧ AMO q (v ∘ inr)
@@ -26,7 +37,7 @@ def chenG p q  : ((Fin p ⊕ Fin q) -> Bool) -> Prop := fun v => AMO p (v ∘ in
 def combineFormulas (f1 : CNF (V ⊕ Aux1)) (f2 : CNF (W ⊕ Aux2)) : CNF ((V⊕W)⊕(Aux1⊕Aux2)) :=
   (f1.rename ((Sum.elim (inl∘inl) (inr∘inl))) ++ (f2.rename (Sum.elim (inl∘inr) (inr∘inr))))
 
-def chenFormula {Aux1 Aux2} n p q (hpq : n <= q*p) (hq : 0 < q) (f1 : CNF (Fin p ⊕ Aux1)) (f2 : CNF (Fin q ⊕ Aux2)) 
+def chenFormula {Aux1 Aux2} n p q (hpq : n <= q*p) (hq : 0 < q) (f1 : CNF (Fin p ⊕ Aux1)) (f2 : CNF (Fin q ⊕ Aux2))
   : CNF (Fin n ⊕ ((Fin p ⊕ Fin q) ⊕ (Aux1 ⊕ Aux2))) := recursiveEncoding (combineFormulas f1 f2) (chenH hpq hq)
 
 
@@ -92,10 +103,30 @@ theorem ChenGDownwardClosed {p q : Nat} : DownwardClosed (chenG p q) := by
 
 
 -- (Gmeaning : ∀ tau Img, (∀ x, Img x = true ↔ ∃ i, tau i = true ∧ x ∈ h i) → (f tau ↔ g Img))
-theorem ChenGMeaning : ∀ (tau : Fin n → Bool) (Img : Fin p ⊕ Fin q → Bool), (∀ x, Img x = true ↔ ∃ i, tau i = true ∧ x ∈ chenH hpq hq i) → (AMO n tau ↔ chenG p q Img) := sorry -- todo
+theorem ChenGMeaning : ∀ (tau : Fin n → Bool) (Img : Fin p ⊕ Fin q → Bool),
+(∀ x, Img x = true ↔ ∃ i, tau i = true ∧ x ∈ chenH hpq hq i) → (AMO n tau ↔ chenG p q Img) := by
+  -- tau: some assignment
+  -- Img is the image of vars set by true, through h
+  -- then applying g on Img is the same as applying f on tau.
+  intros tau Img H
+  constructor
+  · simp[AMO, chenH, chenG] at *; grind
+    -- if i have AMO n tau, then we prove AMO in rows and AMO in cols
+
+  · intros Hg
+    -- if AMO row and AMO col (in image of tau), then AMO tau. using injectivity of H
+    -- this is mostly contrapositions and moving i,j around
+    simp[chenG, chenH, AMO] at *
+    intros i j Hij
+    by_contra! Hcontra
+    simp at Hcontra
+    have ⟨H1, H2⟩ := H
+    clear H
+    sorry
+
 
 theorem chenStepCorrect  (hpq : n <= q*p) (hq : 0 < q) (phi: CNF ((Fin p⊕Fin q) ⊕ Y)) (Hphi : Encodes phi (chenG p q)) :
-  Encodes (recursiveEncoding phi (chenH hpq hq)) (AMO n) := 
+  Encodes (recursiveEncoding phi (chenH hpq hq)) (AMO n) :=
   projectionLemma (AMO n) (chenH hpq hq) (chenG p q) phi ChenGDownwardClosed Hphi ChenGMeaning
 
 
@@ -182,10 +213,10 @@ theorem chenFormulaSize {Aux1 Aux2} n p q (hpq : n <= q*p) (hq : 0 < q) (f1 : CN
 
 -- this is not the real bound from the paper, but is good enough for Thm1. a tighter bound would be hard
 theorem chenEncodingBound : ∃c, ∀n, (chenEncoding n).formula.size ≤ 2*n + c*n.sqrt := by
-  refine ⟨300, ?_⟩ 
+  refine ⟨300, ?_⟩
   intros n
   induction n using Nat.strong_induction_on with
-  | h n ih => 
+  | h n ih =>
     by_cases Hn : n ≤ 64
     · rw[chenEncoding.eq_1]
       rw[dite_eq_left Hn]
@@ -200,7 +231,7 @@ theorem chenEncodingBound : ∃c, ∀n, (chenEncoding n).formula.size ≤ 2*n + 
       rw[chenFormulaSize]
       set p := sqrtP n
       set q := sqrtQ n
-      have h4 : 4 <= n := by omega 
+      have h4 : 4 <= n := by omega
       have Hp := ih p (sqrtP_lt n h4)
       have Hq := ih q (sqrtQ_lt n h4)
       have hqp : q <= p := sqrtQ_le_sqrtP n h4
@@ -215,12 +246,3 @@ theorem chenEncodingBound : ∃c, ∀n, (chenEncoding n).formula.size ≤ 2*n + 
 
 
 -- the lemma actually mentions propagation completeness. we wont have it here because its too hard
-
-
-
-
-
-
-
-
-

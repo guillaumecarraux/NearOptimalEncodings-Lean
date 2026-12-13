@@ -14,14 +14,14 @@ import Main.ChenEncoding
 -- todo also add a direct encoding for n ≤ 64.
 
 
--- rebuild this completely: define it from chenFormula. and reprove it as we did for Chen. this will make Aux type easier too. 
+-- rebuild this completely: define it from chenFormula. and reprove it as we did for Chen. this will make Aux type easier too.
 -- this below is ugly af
 
 
 
 
 -- main: n+unit, aux: (V+W)+(Aux1+Aux2)
-def chenEncoding' n (Hn : n > 64) : Encoding (AMO' n) := 
+def chenEncoding' n (Hn : n > 64) : Encoding (AMO' n) :=
   let p := sqrtP n
   let q := sqrtQ n
 
@@ -45,12 +45,13 @@ def chenEncoding' n (Hn : n > 64) : Encoding (AMO' n) :=
       Lit.pos ((inl ∘ inr) ()) ])
 
   -- I need a real witness x for the rows, so i cant just use a random sigma linking aux variables. i need a specific sigma.
-  -- lesson: i cant use chenCombinator 
+  -- lesson: i cant use chenCombinator
 
   ⟨
   (Fin p⊕Fin q)⊕(E1.Aux⊕E2.Aux),
   base ++ extra,
-  sorry -- right?
+  by sorry
+    -- first prove projection. then this is similar
   ⟩
 
 
@@ -74,5 +75,3 @@ theorem Lemma1 : ∃c, ∀ n, ∃ (enc: Encoding (AMO' n)), enc.formula.size ≤
   -- · simp[Encoding.auxiliaries, chenCombinator]
   --   -- this is the same stuff as in chen Bound.
   --   sorry
-    
-   

@@ -1,4 +1,5 @@
-import Mathlib
+import Mathlib.Data.Fintype.Card
+import Mathlib.Tactic.Push
 
 open Sum (inl inr)
 
@@ -40,7 +41,7 @@ theorem evalRename (f : V → W) (formula : CNF V) (a : W → Bool) :
   apply congrArg
   funext y
   cases y
-  all_goals rfl 
+  all_goals rfl
 
 theorem sizeRename (f : V -> W) (formula : CNF V) :
   (formula.rename f).size = formula.size := by
@@ -60,7 +61,7 @@ def Encodes (phi : CNF (X ⊕ Y)) (f : (X → Bool) → Prop) : Prop :=
 
 -- todo use this lemma to make proofs cleaner
 -- renaming main vars encodes a new f, that maps vars through r
-theorem encodesRename (Hencodes: Encodes phi f) : 
+theorem encodesRename (Hencodes: Encodes phi f) :
   Encodes (phi.rename (Sum.map r id)) (fun tau' => f (tau'∘r)) := by
   unfold Encodes at *
   intros tau
@@ -76,10 +77,10 @@ def Encoding.congruent {f f' : (X → Bool) → Prop} (Hf: ∀t, f t ↔ f' t) (
   letI := E.auxFintype
   ⟨E.Aux,
    E.formula,
-   by intro tau; rw[← Hf]; apply E.encodes⟩ 
+   by intro tau; rw[← Hf]; apply E.encodes⟩
 
 
-def Encoding.auxiliaries (enc : Encoding f) : Nat := 
+def Encoding.auxiliaries (enc : Encoding f) : Nat :=
   letI := enc.auxFintype
   Fintype.card (enc.Aux)
 
@@ -102,7 +103,7 @@ theorem AMO_image (f : Fin n -> Fin m) {tau : Fin n -> Bool} (h : AMO n tau) :
   by_contra Hcontra
   push Not at Hcontra
   simp only [decide_eq_true_eq] at Hcontra
-  rcases Hcontra with ⟨⟨i1, ⟨ht1, hf1⟩⟩, ⟨i2, ⟨ht2, hf2⟩⟩⟩ 
+  rcases Hcontra with ⟨⟨i1, ⟨ht1, hf1⟩⟩, ⟨i2, ⟨ht2, hf2⟩⟩⟩
   grind
 
 -- given f, given h (mapping variables to auxiliaries implied by them), a downward closed g (e.g. AMO call on columns and rows). and phi an encoding of g
@@ -112,20 +113,20 @@ theorem AMO_image (f : Fin n -> Fin m) {tau : Fin n -> Bool} (h : AMO n tau) :
 -- it first looks annoying that h provides a list and g needs to split it in two (e.g. col and row). but in practice the type of the list will be of type X⊕Y, so its simple to split them
 
 --todo rename. thats not recursive, simply a step in recursion
-def recursiveEncoding (phi : CNF (V ⊕ Y)) (h : Fin n -> List V) : CNF (Fin n⊕(V⊕Y)) := 
-(List.finRange n).flatMap (fun x => 
-  (h x).map (fun v => [Lit.neg (inl x), Lit.pos ((inr∘inl) v)])) 
-  ++ phi.rename (Sum.elim (inr∘inl) (inr∘inr)) 
+def recursiveEncoding (phi : CNF (V ⊕ Y)) (h : Fin n -> List V) : CNF (Fin n⊕(V⊕Y)) :=
+(List.finRange n).flatMap (fun x =>
+  (h x).map (fun v => [Lit.neg (inl x), Lit.pos ((inr∘inl) v)]))
+  ++ phi.rename (Sum.elim (inr∘inl) (inr∘inr))
 
 -- we need 2 lemmas about recursive encoding
 
 -- 1. if sigma satisfies recEnc with tau => tau i → ∀v ∈ h i, sigma v (sigma is indeed implied by tau, through h)
-theorem RE_sound (phi : CNF (V ⊕ Y)) (h : Fin n -> List V) 
-  (Hσ : (recursiveEncoding phi h).eval (Sum.elim τ σ)) : 
+theorem RE_sound (phi : CNF (V ⊕ Y)) (h : Fin n -> List V)
+  (Hσ : (recursiveEncoding phi h).eval (Sum.elim τ σ)) :
     ∀i, τ i → (∀v ∈ h i, σ (inl v)) := by
     intros i Hi v Hv
-    simp[recursiveEncoding, CNF.eval] at Hσ 
-    have ⟨Hsigma1, Hsigma2⟩ := Hσ 
+    simp[recursiveEncoding, CNF.eval] at Hσ
+    have ⟨Hsigma1, Hsigma2⟩ := Hσ
     specialize Hsigma1 i v Hv
     simp[Clause.eval, Lit.eval, Hi] at Hsigma1
     exact Hsigma1
@@ -148,7 +149,7 @@ theorem RE_complete (phi : CNF (V ⊕ Y)) (h : Fin n -> List V) (g : (V -> Bool)
   unfold Encodes at Hphi
   specialize Hphi Img
   have ⟨sigmar, Hsigmar⟩ := (Hphi.mp Hg)
-  refine ⟨Sum.elim Img sigmar, ?_⟩ 
+  refine ⟨Sum.elim Img sigmar, ?_⟩
   simp
   simp[recursiveEncoding, evalAppend, evalRename]
   constructor
@@ -169,7 +170,7 @@ def DownwardClosed (g: (V -> Bool) -> Prop) : Prop := ∀S S': V -> Bool, g S �
 theorem projectionLemma [DecidableEq V] (f : (Fin n -> Bool) -> Prop) (h : Fin n -> List (V)) (g : (V -> Bool) -> Prop) (phi : CNF (V ⊕ Y))
   (Hdc : DownwardClosed g)
   (Hphi : Encodes phi g)
-  (Gmeaning : ∀ tau Img, (∀ x, Img x = true ↔ ∃ i, tau i = true ∧ x ∈ h i) → (f tau ↔ g Img)) : Encodes (recursiveEncoding phi h) f := by 
+  (Gmeaning : ∀ tau Img, (∀ x, Img x = true ↔ ∃ i, tau i = true ∧ x ∈ h i) → (f tau ↔ g Img)) : Encodes (recursiveEncoding phi h) f := by
   intros tau
   constructor
   · intros Htau
@@ -177,16 +178,20 @@ theorem projectionLemma [DecidableEq V] (f : (Fin n -> Bool) -> Prop) (h : Fin n
   · intros Hsigma
     have ⟨sigma, Hsigma'⟩ := Hsigma
     specialize Gmeaning tau (sigma ∘ inl)
-    
+    sorry
+    -- skip now
 
+
+
+-- i think we might need
 
 
   -- follows from 2 lemmas about recursiveEncoding
-      
+
 
 --why is this true?
 
--- => : determine v : (basically  h(tau=true)). 
+-- => : determine v : (basically  h(tau=true)).
 -- split cases on recursiveEncoding:
 -- 1. List.finRange... : maps vars to auxiliaries. it  has  to match v we  defined at start
 -- 2. phi.rename... : basically Hphi, renamed
@@ -196,6 +201,5 @@ theorem projectionLemma [DecidableEq V] (f : (Fin n -> Bool) -> Prop) (h : Fin n
 -- but g is generalized. I guess we use Gdownwardclosed here, but Im not sure how.
 
 -- not quite. we connect simply phi to g, then we need to connect g to f using Gmeaning and Gdc. how?
--- we need f tau. we get this from g (h(tau x=true)). maybe this is hard. but we can take a larger set, using Gdc! 
+-- we need f tau. we get this from g (h(tau x=true)). maybe this is hard. but we can take a larger set, using Gdc!
 -- since we have phi, it will determine what is true in g -> probably larger than what we need above. ---missing step here.
-

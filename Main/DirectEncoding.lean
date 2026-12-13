@@ -1,5 +1,7 @@
 import Main.Main
 import Mathlib.Data.Nat.Choose.Basic
+import Mathlib.Algebra.BigOperators.Group.Finset.Basic
+import Mathlib.Algebra.BigOperators.Fin
 
 -- Direct (pairwise) encoding of AMO.
 def directEncoding {n} : CNF (Fin n ⊕ Empty) :=
