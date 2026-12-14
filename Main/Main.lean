@@ -171,29 +171,40 @@ theorem projectionLemma [DecidableEq V] (f : (Fin n -> Bool) -> Prop) (h : Fin n
   (Hphi : Encodes phi g)
   (Himage : ∀ tau Img, (∀ x, Img x = true ↔ ∃ i, tau i = true ∧ x ∈ h i) → (f tau ↔ g Img)) : Encodes (linkAuxiliaries phi h) f := by
   intros tau
+  -- key st1ep: building Img as the image of true values through h. then the rest follows
+  set Img : V → Bool := fun x => decide (∃ i, tau i = true ∧ x ∈ h i)
+  have Himg : ∀ x, Img x = true ↔ ∃ i, tau i = true ∧ x ∈ h i := by intro x; simp [Img]
   constructor
   · intros Htau
-    sorry
-  · intros Hsigma
-    have ⟨sigma, Hsigma'⟩ := Hsigma
-    specialize Himage tau (sigma ∘ inl)
-    sorry
-    -- skip now
-
-  -- follows from 2 lemmas about linkAuxiliaries
-
-
---why is this true?
-
--- => : determine v : (basically  h(tau=true)).
--- split cases on linkAuxiliaries:
--- 1. List.finRange... : maps vars to auxiliaries. it  has  to match v we  defined at start
--- 2. phi.rename... : basically Hphi, renamed
-
--- <= : we know g over aux, and link between aux and vars.
--- we can rebuild the meaning of vars from this. (e.g. AMO col ∧ AMO row => amo x by injectivity)
--- but g is generalized. I guess we use Gdownwardclosed here, but Im not sure how.
-
--- not quite. we connect simply phi to g, then we need to connect g to f using Himage and Gdc. how?
--- we need f tau. we get this from g (h(tau x=true)). maybe this is hard. but we can take a larger set, using Gdc!
--- since we have phi, it will determine what is true in g -> probably larger than what we need above. ---missing step here.
+    have Hg := (Himage tau Img Himg).mp Htau
+    obtain ⟨sigma, -, Hsigma⟩ := LA_complete phi h g Hphi tau Img Himg Hg
+    grind
+  · -- linkAuxiliaries phi h => f:
+    -- phi encodes g,
+    -- g is valid for sigma ∘ inl (no matter which aux)
+    -- by downward closure, g is valid for a subset: Img (aux = h(true))
+    -- if g Img, then f tau by Himage
+    rintro ⟨σ, Hσ⟩
+    -- phi holds on σ
+    have Hphi' : phi.eval σ = true := by
+      have H := Hσ
+      simp only [linkAuxiliaries, evalAppend, evalRename, Bool.and_eq_true] at H
+      have e : (Sum.elim tau σ) ∘ (Sum.elim (inr ∘ inl) (inr ∘ inr)) = σ := by
+        funext x; cases x <;> rfl
+      rw [e] at H
+      exact H.2
+    -- so g holds on the bigger set S := σ ∘ inl
+    have HgS : g (σ ∘ inl) := by
+      refine (Hphi (σ ∘ inl)).mpr ⟨σ ∘ inr, ?_⟩
+      rw [Sum.elim_comp_inl_inr]
+      exact Hphi'
+    -- exact image
+    set Img : V → Bool := fun x => decide (∃ i, tau i = true ∧ x ∈ h i)
+    have HImg : ∀ x, Img x = true ↔ ∃ i, tau i = true ∧ x ∈ h i := by
+      intro x; simp [Img]
+    -- Img ⊆ S, via LA_sound
+    have Hsub : ∀ x, Img x = true → (σ ∘ inl) x = true := by
+      intro x hx
+      obtain ⟨i, hi, hxi⟩ := (HImg x).mp hx
+      exact LA_sound phi h Hσ i hi x hxi
+    exact (Himage tau Img HImg).mpr (Hdc (σ ∘ inl) Img ⟨HgS, Hsub⟩)

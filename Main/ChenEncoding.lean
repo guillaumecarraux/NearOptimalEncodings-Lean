@@ -118,9 +118,35 @@ theorem ChenHimage : ∀ (tau : Fin n → Bool) (Img : Fin p ⊕ Fin q → Bool)
     intros i j Hij
     by_contra! Hcontra
     simp at Hcontra
-    have ⟨H1, H2⟩ := H
-    clear H
-    sorry
+    have ⟨H1, H2⟩ := Hg
+    have ⟨Hrow, Hcol⟩ := H
+    have hirow : Img (inl (chenRow hpq i)) = true := by
+      apply (Hrow (chenRow hpq i)).mpr
+      exact ⟨i, Hcontra.1, by simp⟩
+    have hjrow : Img (inl (chenRow hpq j)) = true := by
+      apply (Hrow (chenRow hpq j)).mpr
+      exact ⟨j, Hcontra.2, by simp⟩
+    have hicol : Img (inr (chenCol hq i)) = true := by
+      apply (Hcol (chenCol hq i)).mpr
+      exact ⟨i, Hcontra.1, by simp⟩
+    have hjcol : Img (inr (chenCol hq j)) = true := by
+      apply (Hcol (chenCol hq j)).mpr
+      exact ⟨j, Hcontra.2, by simp⟩
+    by_cases hrow : chenRow hpq i = chenRow hpq j
+    · by_cases hcol : chenCol hq i = chenCol hq j
+      · exact Hij (chenRowCol_inj hpq hq hrow hcol)
+      · have Hcol := H2 (chenCol hq i) (chenCol hq j) hcol
+        rcases Hcol with hn | hn
+        · rw [hicol] at hn
+          contradiction
+        · rw [hjcol] at hn
+          contradiction
+    · have Hrow := H1 (chenRow hpq i) (chenRow hpq j) hrow
+      rcases Hrow with hn | hn
+      · rw [hirow] at hn
+        contradiction
+      · rw [hjrow] at hn
+        contradiction
 
 
 theorem chenStepCorrect  (hpq : n <= q*p) (hq : 0 < q) (phi: CNF ((Fin p⊕Fin q) ⊕ Y)) (Hphi : Encodes phi (chenG p q)) :
