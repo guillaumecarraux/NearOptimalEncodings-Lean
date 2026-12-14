@@ -406,9 +406,6 @@ def multipartiteEncoding {p q n : Nat} (E' : Encoding (AMO' q))
 -- p := s/q +2
 
 -- if we can prove there exists a cube larger than l, then Nat.find can provide the smallest one
-theorem exists_cube (n : Nat) : ∃ l, n ≤ l*l*l := ⟨n, by induction n <;> nlinarith⟩
-
-noncomputable def cbrt (n : Nat) : Nat := Nat.find (exists_cube n)
 
 
 theorem encG1Size (p q : Nat) (E : Encoding (AMO' q)) :
@@ -477,37 +474,56 @@ theorem encGSize {p q : Nat}
     (encG Ez).formula.size = Ez.formula.size := by
   exact sizeRename _ _
 
+theorem multipartiteEncodingAuxiliaries {p q n : Nat}
+    (E' : Encoding (AMO' q)) (E2 : Encoding (AtMost2 p))
+    (e : Fin n -> Edge p q) (He : indexEdges e) :
+    (multipartiteEncoding E' E2 e He).auxiliaries =
+      p * q + p * E'.auxiliaries + p + E2.auxiliaries := by
+  letI := E'.auxFintype
+  letI := E2.auxFintype
+  change Fintype.card (Vertex p q ⊕
+    (Fin p ⊕ ((Fin p × E'.Aux) ⊕ E2.Aux))) = _
+  simp [Encoding.auxiliaries, Fintype.card_sum, Fintype.card_prod, Fintype.card_fin]
+  omega
+
 
 -- we dont choose p, q here. this will be too annoying, we simply pick 2 valid p and q
 theorem Theorem1_param :
-  ∃ (c : Nat), ∀ {p q n: Nat} (Hpq: n ≤ (p.choose 2) * q*q)
+  ∃ (c d : Nat), ∀ {p q n: Nat} (Hpq: n ≤ (p.choose 2) * q*q)
     (E2 : Encoding (AtMost2 p)), ∃enc : Encoding (AMO n),
-  enc.formula.size ≤ 2*n + p*(2*q + c*Nat.sqrt q) + E2.formula.size := by
-  obtain ⟨c, hprime⟩ := Lemma1
-  refine ⟨c, ?_⟩
+  enc.formula.size ≤ 2*n + p*(2*q + c*Nat.sqrt q) + E2.formula.size ∧
+    enc.auxiliaries ≤ p*q + p*d*Nat.sqrt q + p + E2.auxiliaries := by
+  obtain ⟨c, d, hprime⟩ := Lemma1
+  refine ⟨c, d, ?_⟩
   intro p q n Hpq E2
   obtain ⟨Eprime, hEprime⟩ := hprime q
   obtain ⟨e, He⟩ := existsEdges Hpq
   let enc := multipartiteEncoding Eprime E2 e He
   refine ⟨enc, ?_⟩
-  change (linkAuxiliaries (encG (encGz Eprime E2)).formula (ME_H e)).size ≤
-    2 * n + p * (2 * q + c * Nat.sqrt q) + E2.formula.size
-  rw [linkAuxiliariesSize]
-  have hsum : ((List.finRange n).map (fun x => (ME_H e x).length)).sum = 2 * n := by
-    simp [ME_H, List.length_cons, List.length_nil, List.length_finRange]
+  constructor
+  · change (linkAuxiliaries (encG (encGz Eprime E2)).formula (ME_H e)).size ≤
+      2 * n + p * (2 * q + c * Nat.sqrt q) + E2.formula.size
+    rw [linkAuxiliariesSize]
+    have hsum : ((List.finRange n).map (fun x => (ME_H e x).length)).sum = 2 * n := by
+      simp [ME_H, List.length_cons, List.length_nil, List.length_finRange]
+      omega
+    rw [hsum]
+    rw [encGSize (p := p) (q := q) (encGz Eprime E2)]
+    rw [encGzSize Eprime E2]
+    have hsizes : Eprime.formula.size ≤ 2 * q + c * Nat.sqrt q :=
+      hEprime.1
+    have hpart : p * Eprime.formula.size ≤
+        p * (2 * q + c * Nat.sqrt q) :=
+      Nat.mul_le_mul_left p hsizes
     omega
-  rw [hsum]
-  rw [encGSize (p := p) (q := q) (encGz Eprime E2)]
-  rw [encGzSize Eprime E2]
-  have hsizes : Eprime.formula.size ≤ 2 * q + c * Nat.sqrt q :=
-    hEprime
-  have hpart : p * Eprime.formula.size ≤
-      p * (2 * q + c * Nat.sqrt q) :=
-    Nat.mul_le_mul_left p hsizes
-  omega
+  · rw [multipartiteEncodingAuxiliaries]
+    have hpart : p * Eprime.auxiliaries ≤ p * d * Nat.sqrt q := by
+      simpa [Nat.mul_assoc] using Nat.mul_le_mul_left p hEprime.2
+    omega
 
 
 theorem Theorem1 :
-  exists (c: Nat), ∀ {n}, ∃enc : Encoding (AMO n),
-  enc.formula.size ≤ 2*n + 2*(2*n).sqrt + c * cbrt n := sorry
+  exists (c d: Nat), ∀ {n}, ∃enc : Encoding (AMO n),
+  enc.formula.size ≤ 2*n + 2*(2*n).sqrt + c * cbrt n ∧
+    enc.auxiliaries ≤ (2*n).sqrt + d * cbrt n := sorry
   -- simply apply q := cbrt n, s := (2n).sqrt + 1 and p := s/q + 2 from previous version

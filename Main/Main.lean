@@ -1,5 +1,7 @@
 import Mathlib.Data.Fintype.Card
 import Mathlib.Tactic.Push
+import Mathlib.Tactic.Linarith
+
 
 open Sum (inl inr)
 
@@ -208,3 +210,8 @@ theorem projectionLemma [DecidableEq V] (f : (Fin n -> Bool) -> Prop) (h : Fin n
       obtain ⟨i, hi, hxi⟩ := (HImg x).mp hx
       exact LA_sound phi h Hσ i hi x hxi
     exact (Himage tau Img HImg).mpr (Hdc (σ ∘ inl) Img ⟨HgS, Hsub⟩)
+
+
+theorem exists_cube (n : Nat) : ∃ l, n ≤ l*l*l := ⟨n, by induction n <;> nlinarith⟩
+
+def cbrt (n : Nat) : Nat := Nat.find (exists_cube n)

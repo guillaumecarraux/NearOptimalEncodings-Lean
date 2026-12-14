@@ -236,9 +236,9 @@ theorem chenFormulaSize {Aux1 Aux2} n p q (hpq : n <= q*p) (hq : 0 < q) (f1 : CN
 -- above 64, the added fourth root has no impact.
 
 -- this is not the real bound from the paper, but is good enough for Thm1. a tighter bound would be hard
-theorem chenEncodingBound : ∃c, ∀n, (chenEncoding n).formula.size ≤ 2*n + c*n.sqrt := by
-  refine ⟨300, ?_⟩
-  intros n
+theorem chenEncodingBound : ∃c d, ∀n, (chenEncoding n).formula.size ≤ 2*n + c*n.sqrt ∧ (chenEncoding n).auxiliaries ≤ d*n.sqrt := by
+  refine ⟨300, 300, ?_⟩
+  intro n
   induction n using Nat.strong_induction_on with
   | h n ih =>
     by_cases Hn : n ≤ 64
@@ -248,7 +248,7 @@ theorem chenEncodingBound : ∃c, ∀n, (chenEncoding n).formula.size ≤ 2*n + 
       simp[directAMO] at hDE
       rw[hDE]
       interval_cases n
-      all_goals simp[Nat.sqrt, Nat.sqrt.iter, Nat.choose]
+      all_goals simp[Encoding.auxiliaries, Nat.sqrt, Nat.sqrt.iter, Nat.choose]
     · rw[chenEncoding.eq_1]
       rw[dite_eq_right Hn]
       simp only [chenCombinator]
@@ -258,15 +258,42 @@ theorem chenEncodingBound : ∃c, ∀n, (chenEncoding n).formula.size ≤ 2*n + 
       have h4 : 4 <= n := by omega
       have Hp := ih p (sqrtP_lt n h4)
       have Hq := ih q (sqrtQ_lt n h4)
+      have HpSize : (chenEncoding (sqrtP n)).formula.size ≤
+          2 * sqrtP n + 300 * (sqrtP n).sqrt := by
+        simpa [p] using Hp.1
+      have HqSize : (chenEncoding (sqrtQ n)).formula.size ≤
+          2 * sqrtQ n + 300 * (sqrtQ n).sqrt := by
+        simpa [q] using Hq.1
+      letI : Fintype (chenEncoding (sqrtP n)).Aux :=
+        (chenEncoding (sqrtP n)).auxFintype
+      letI : Fintype (chenEncoding (sqrtQ n)).Aux :=
+        (chenEncoding (sqrtQ n)).auxFintype
+      have HpAux : Fintype.card (chenEncoding (sqrtP n)).Aux ≤
+          300 * (sqrtP n).sqrt := by
+        simpa [Encoding.auxiliaries, p] using Hp.2
+      have HqAux : Fintype.card (chenEncoding (sqrtQ n)).Aux ≤
+          300 * (sqrtQ n).sqrt := by
+        simpa [Encoding.auxiliaries, q] using Hq.2
       have hqp : q <= p := sqrtQ_le_sqrtP n h4
       have hp1 : p <= n.sqrt + 1 := sqrtP_le n
       have hs : 8 <= n.sqrt := Nat.le_sqrt.mpr (by omega)
       have hts : (n.sqrt + 1).sqrt * (n.sqrt + 1).sqrt <= n.sqrt + 1 := Nat.sqrt_le _
-      have hsp : p.sqrt <= (n.sqrt + 1).sqrt := Nat.sqrt_le_sqrt hp1
-      have hsq : q.sqrt <= (n.sqrt + 1).sqrt := Nat.sqrt_le_sqrt (by omega)
-      -- the only nonlinear step: 4(s+1) + 600t <= 300 s, using t*t <= s+1 and t >= 3
+      have hsp : (sqrtP n).sqrt <= (n.sqrt + 1).sqrt :=
+        Nat.sqrt_le_sqrt (sqrtP_le n)
+      have hsq : (sqrtQ n).sqrt <= (n.sqrt + 1).sqrt :=
+        Nat.sqrt_le_sqrt (le_trans (sqrtQ_le_sqrtP n h4) (sqrtP_le n))
+      have ht3 : 3 * (n.sqrt + 1).sqrt ≤ n.sqrt + 1 := by
+        have ht : 3 ≤ (n.sqrt + 1).sqrt := Nat.le_sqrt.mpr (by omega)
+        have ht3' := Nat.mul_le_mul_right (n.sqrt + 1).sqrt ht
+        omega
+      -- The recursive formula and auxiliary overheads are absorbed by 300 * sqrt n.
       have key : 4 * (n.sqrt + 1) + 600 * (n.sqrt + 1).sqrt <= 300 * n.sqrt := by nlinarith
-      omega
+      have auxKey : 2 * (n.sqrt + 1) + 600 * (n.sqrt + 1).sqrt ≤ 300 * n.sqrt := by
+        nlinarith
+      constructor
+      · omega
+      · simp only [Encoding.auxiliaries, Fintype.card_sum, Fintype.card_fin]
+        omega
 
 
 -- the lemma actually mentions propagation completeness. we wont have it here because its too hard

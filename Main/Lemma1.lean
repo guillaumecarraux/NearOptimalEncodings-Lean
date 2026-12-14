@@ -93,7 +93,6 @@ theorem directEncoding'Size n :
   rw [← DirectEncodingSize n]
   simp [directAMO, CNF.size]
 
-
 -- main: n+unit, aux: (V+W)+(Aux1+Aux2)
 def chenEncoding' n (Hn : n > 64) : Encoding (AMO' n) :=
   let p := sqrtP n
@@ -204,46 +203,82 @@ def chenEncoding' n (Hn : n > 64) : Encoding (AMO' n) :=
           simpa [Function.comp_apply] using Hi
   ⟩
 
+theorem chenEncoding'Auxiliaries (n : Nat) (Hn : n > 64) :
+    (chenEncoding' n Hn).auxiliaries =
+      sqrtP n + sqrtQ n + (chenEncoding (sqrtP n)).auxiliaries +
+        (chenEncoding (sqrtQ n)).auxiliaries := by
+  let E1 := chenEncoding (sqrtP n)
+  let E2 := chenEncoding (sqrtQ n)
+  letI := E1.auxFintype
+  letI := E2.auxFintype
+  change Fintype.card ((Fin (sqrtP n) ⊕ Fin (sqrtQ n)) ⊕ (E1.Aux ⊕ E2.Aux)) = _
+  simp [Encoding.auxiliaries, E1, E2, Fintype.card_sum, Fintype.card_fin]
+  omega
+
 
 
 -- there exists a c, s.t. forall n,
-theorem Lemma1 : ∃c, ∀ n, ∃ (enc: Encoding (AMO' n)), enc.formula.size ≤ 2*n + c*n.sqrt := by
-  obtain ⟨cChen, hChen⟩ := chenEncodingBound
-  refine ⟨cChen + 306, ?_⟩
+theorem Lemma1 : ∃c d, ∀ n, ∃ (enc: Encoding (AMO' n)),
+    enc.formula.size ≤ 2*n + c*n.sqrt ∧ enc.auxiliaries ≤ d*n.sqrt := by
+  obtain ⟨cChen, dChen, hChen⟩ := chenEncodingBound
+  refine ⟨cChen + 306, dChen + 3, ?_⟩
   intro n
   by_cases Hn : n ≤ 64
   · let enc : Encoding (AMO' n) :=
       ⟨Empty, directEncoding' n, directEncoding'Encodes n⟩
     refine ⟨enc, ?_⟩
-    change (directEncoding' n).size ≤ _
-    rw [directEncoding'Size]
-    have hDirect : n.choose 2 + n ≤ 2 * n + 300 * n.sqrt := by
-      interval_cases n
-      all_goals simp [Nat.sqrt, Nat.sqrt.iter, Nat.choose]
-    nlinarith
+    constructor
+    · change (directEncoding' n).size ≤ _
+      rw [directEncoding'Size]
+      have hDirect : n.choose 2 + n ≤ 2 * n + 300 * n.sqrt := by
+        interval_cases n
+        all_goals simp [Nat.sqrt, Nat.sqrt.iter, Nat.choose]
+      nlinarith
+    · simp [enc, Encoding.auxiliaries]
   · refine ⟨chenEncoding' n (by omega), ?_⟩
-    simp only [chenEncoding', CNF.size, List.length_append, List.length_map]
-    change ((chenFormula n (sqrtP n) (sqrtQ n) (sqrtPQ_enough n)
-      (sqrtQ_pos n (by omega)) (chenEncoding (sqrtP n)).formula
-      (chenEncoding (sqrtQ n)).formula).rename
-        (Sum.elim (inl ∘ inl) inr)).size +
-      (List.finRange (sqrtP n)).length ≤ _
-    rw [sizeRename, chenFormulaSize]
-    simp [List.length_finRange]
-    set p := sqrtP n
-    set q := sqrtQ n
-    set s := n.sqrt
-    have h4 : 4 ≤ n := by omega
-    have hp : p ≤ s + 1 := sqrtP_le n
-    have hq : q ≤ p := sqrtQ_le_sqrtP n h4
-    have hpChen := hChen p
-    have hqChen := hChen q
-    have hs : 8 ≤ s := Nat.le_sqrt.mpr (by omega)
-    have ht : (s + 1).sqrt * (s + 1).sqrt ≤ s + 1 := Nat.sqrt_le _
-    have h2t : 2 * (s + 1).sqrt ≤ s := by nlinarith
-    have hpSqrt : p.sqrt ≤ (s + 1).sqrt := Nat.sqrt_le_sqrt hp
-    have hqSqrt : q.sqrt ≤ (s + 1).sqrt := Nat.sqrt_le_sqrt (by omega)
-    have hRecursive :
-        cChen * (p.sqrt + q.sqrt) ≤ cChen * s := by nlinarith
-    have hRows : 3 * p + 2 * q ≤ 306 * s := by omega
-    nlinarith
+    constructor
+    · simp only [chenEncoding', CNF.size, List.length_append, List.length_map]
+      change ((chenFormula n (sqrtP n) (sqrtQ n) (sqrtPQ_enough n)
+        (sqrtQ_pos n (by omega)) (chenEncoding (sqrtP n)).formula
+        (chenEncoding (sqrtQ n)).formula).rename
+          (Sum.elim (inl ∘ inl) inr)).size +
+        (List.finRange (sqrtP n)).length ≤ _
+      rw [sizeRename, chenFormulaSize]
+      simp [List.length_finRange]
+      set p := sqrtP n
+      set q := sqrtQ n
+      set s := n.sqrt
+      have h4 : 4 ≤ n := by omega
+      have hp : p ≤ s + 1 := sqrtP_le n
+      have hq : q ≤ p := sqrtQ_le_sqrtP n h4
+      have hpChen := hChen p
+      have hqChen := hChen q
+      have hs : 8 ≤ s := Nat.le_sqrt.mpr (by omega)
+      have ht : (s + 1).sqrt * (s + 1).sqrt ≤ s + 1 := Nat.sqrt_le _
+      have h2t : 2 * (s + 1).sqrt ≤ s := by nlinarith
+      have hpSqrt : p.sqrt ≤ (s + 1).sqrt := Nat.sqrt_le_sqrt hp
+      have hqSqrt : q.sqrt ≤ (s + 1).sqrt := Nat.sqrt_le_sqrt (by omega)
+      have hRecursive :
+          cChen * (p.sqrt + q.sqrt) ≤ cChen * s := by nlinarith
+      have hRows : 3 * p + 2 * q ≤ 306 * s := by omega
+      nlinarith [hpChen.1, hqChen.1]
+    · change (chenEncoding' n (by omega)).auxiliaries ≤ _
+      rw [chenEncoding'Auxiliaries]
+      have h4 : 4 ≤ n := by omega
+      have hs : 8 ≤ n.sqrt := Nat.le_sqrt.mpr (by omega)
+      have ht : (n.sqrt + 1).sqrt * (n.sqrt + 1).sqrt ≤ n.sqrt + 1 :=
+        Nat.sqrt_le _
+      have h2t : 2 * (n.sqrt + 1).sqrt ≤ n.sqrt := by nlinarith
+      have hp : sqrtP n ≤ n.sqrt + 1 := sqrtP_le n
+      have hq : sqrtQ n ≤ sqrtP n := sqrtQ_le_sqrtP n h4
+      have hsp : (sqrtP n).sqrt ≤ (n.sqrt + 1).sqrt :=
+        Nat.sqrt_le_sqrt hp
+      have hsq : (sqrtQ n).sqrt ≤ (n.sqrt + 1).sqrt :=
+        Nat.sqrt_le_sqrt (le_trans hq hp)
+      have hChenP := (hChen (sqrtP n)).2
+      have hChenQ := (hChen (sqrtQ n)).2
+      have hRecursive :
+          dChen * ((sqrtP n).sqrt + (sqrtQ n).sqrt) ≤ dChen * n.sqrt := by
+        nlinarith
+      have hRows : sqrtP n + sqrtQ n ≤ 3 * n.sqrt := by omega
+      nlinarith
