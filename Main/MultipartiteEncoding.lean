@@ -2,6 +2,8 @@ import Main.Main
 import Main.ChenEncoding
 import Main.Lemma1
 import Main.Combinators
+import Main.GridCompression
+import Main.DirectEncoding
 
 -- G is THE complete p-partite graph (p ≈ sixth root of n), each part containing q (cube root of n)
 -- this means vertices from each part are only connected to all vertices from other parts
@@ -522,8 +524,134 @@ theorem Theorem1_param :
     omega
 
 
+set_option maxHeartbeats 400000 in
 theorem Theorem1 :
   exists (c d: Nat), ∀ {n}, ∃enc : Encoding (AMO n),
   enc.formula.size ≤ 2*n + 2*(2*n).sqrt + c * cbrt n ∧
-    enc.auxiliaries ≤ (2*n).sqrt + d * cbrt n := sorry
-  -- simply apply q := cbrt n, s := (2n).sqrt + 1 and p := s/q + 2 from previous version
+    enc.auxiliaries ≤ (2*n).sqrt + d * cbrt n := by
+  obtain ⟨cParam, dParam, hParam⟩ := Theorem1_param
+  obtain ⟨c2, d2, h2⟩ := atMost2Bound
+  refine ⟨8 + 6*cParam + 36*c2, 15 + 6*dParam + 36*d2, ?_⟩
+  intro n
+  by_cases hn : n = 0
+  · subst n
+    refine ⟨directAMO 0, ?_⟩
+    constructor <;> simp [directAMO, directEncoding, CNF.size, Encoding.auxiliaries, cbrt]
+  ·
+    have hn0 : 0 < n := by omega
+    let q := cbrt n
+    let s := (2*n).sqrt + 1
+    let p := s/q + 2
+    let r := Nat.sqrt q
+    have hq : 0 < q := by unfold q cbrt; grind
+    have hcube : n ≤ q*q*q := by unfold q cbrt; grind
+    have hr : 0 < r := by
+      unfold r
+      exact Nat.le_sqrt.mpr (by omega)
+    have h2cube : 2*n ≤ 2*q*q*q := by grind
+    have hroot : Nat.sqrt (2*n) ≤ 3*q*r := by
+      have hroot2 : Nat.sqrt (2*n) ≤ Nat.sqrt (2*q*q*q) :=
+        Nat.sqrt_le_sqrt h2cube
+      have hroot3 : Nat.sqrt (2*q*q*q) ≤ 3*q*r := by
+        have hq_le : q≤3*r*r := by
+          by_cases hr1 : r=1
+          · have hr1' : Nat.sqrt q=1 := by
+              unfold r at hr1
+              exact hr1
+            unfold r
+            rw [hr1']
+            have hlt := Nat.lt_succ_sqrt q
+            rw [hr1'] at hlt
+            omega
+          · have hr2 : 2≤r := by omega
+            have hq_lt : q<(r+1)*(r+1) := by
+              simpa [Nat.succ_eq_add_one] using Nat.lt_succ_sqrt q
+            have hmul : (r+1)*(r+1)≤3*r*r := by
+              nlinarith [hr2]
+            nlinarith [hq_lt, hmul]
+        have hqroot : 2*q*q*q ≤ (3*q*r)*(3*q*r) := by
+          nlinarith [hq_le]
+        have hsq : Nat.sqrt (2*q*q*q) * Nat.sqrt (2*q*q*q) ≤
+            (3*q*r)*(3*q*r) := by
+          calc
+            Nat.sqrt (2*q*q*q) * Nat.sqrt (2*q*q*q) ≤ 2*q*q*q :=
+              Nat.sqrt_le _
+            _ ≤ (3*q*r)*(3*q*r) := hqroot
+        have hroot' := Nat.le_sqrt.mpr hsq
+        rw [Nat.sqrt_eq] at hroot'
+        exact hroot'
+      exact le_trans hroot2 hroot3
+    have hs : s ≤ 4*q*r := by
+      unfold s
+      nlinarith [hroot, hr, hq]
+    have hpq_le : p*q ≤ s+2*q := by
+      unfold p
+      have hdiv := Nat.div_mul_le_self s q
+      nlinarith [hdiv]
+    have hpq_le2 : p*q ≤ 6*q*r := by
+      nlinarith [hpq_le, hs, hr, hq]
+    have hp_le : p ≤ 6*r := by
+      exact Nat.le_of_mul_le_mul_left
+        (by nlinarith [hpq_le2]) hq
+    have hp_sqrt : p*r ≤ 6*q := by
+      have h1 := Nat.mul_le_mul_right r hp_le
+      have h2 : 6*r*r≤6*q := by
+        have hsq : r*r≤q := by
+          unfold r
+          exact Nat.sqrt_le q
+        simpa [Nat.mul_assoc] using Nat.mul_le_mul_left 6 hsq
+      exact le_trans h1 h2
+    have hp2 : p*p ≤ 36*q := by nlinarith [hp_le, hp_sqrt]
+    have hp2p : 2 ≤ p := by
+      unfold p
+      exact Nat.le_add_left 2 (s/q)
+    have Hpq : n ≤ (p.choose 2)*q*q := by
+      have hdiv : q*(s/q)+s%q=s := by
+        exact Nat.div_add_mod s q
+      have hmod : s%q<q := Nat.mod_lt s hq
+      have hp1 : p-1=s/q+1 := by
+        unfold p
+        omega
+      have hpq_ge : s+q≤p*q := by
+        unfold p
+        nlinarith [hdiv, hmod]
+      have hp1q : s+1≤(p-1)*q := by
+        rw [hp1]
+        nlinarith [hdiv, hmod]
+      have hprod : 2*n≤p*(p-1)*q*q := by
+        have hmul : (s+q)*(s+1)≤(p*q)*((p-1)*q) :=
+          Nat.mul_le_mul hpq_ge hp1q
+        have hss : s*s≤(s+q)*(s+1) := by
+          nlinarith
+        have hs2 : 2*n≤s*s := by
+          unfold s
+          exact Nat.le_of_lt (Nat.lt_succ_sqrt (2*n))
+        nlinarith [hmul, hss, hs2]
+      rw [Nat.choose_two_right]
+      have hdiv2 : 2∣p*(p-1) := by
+        have h := Nat.even_mul_succ_self (p-1)
+        have hp : p-1+1=p := by omega
+        simpa [Nat.mul_comm, hp] using h.two_dvd
+      have hchoose : (p*(p-1)/2)*q*q=(p*(p-1)*q*q)/2 := by
+        simpa [Nat.mul_comm, Nat.mul_assoc] using
+          (Nat.mul_div_assoc (q*q) hdiv2).symm
+      rw [hchoose]
+      exact (Nat.le_div_iff_mul_le (by omega)).mpr
+        (by simpa [Nat.mul_comm] using hprod)
+    obtain ⟨enc, henc⟩ := hParam Hpq (atMost2Encoding p)
+    have h2p := h2 p hp2p
+    have hform : p*(2*q+cParam*Nat.sqrt q)+c2*p*p ≤
+        2*(2*n).sqrt+(8+6*cParam+36*c2)*q := by
+      unfold s r at *
+      nlinarith [hpq_le, hp_sqrt, hp2, hs, hq]
+    have haux : p*q+p*dParam*Nat.sqrt q+p+d2*p*p ≤
+        (2*n).sqrt+(15+6*dParam+36*d2)*q := by
+      have hpq2 : p≤6*q := by
+        unfold r at hp_le
+        nlinarith [hp_le, Nat.sqrt_le_self q]
+      unfold s r at *
+      nlinarith [hpq_le, hp_sqrt, hp2, hpq2, hs, hq]
+    exact ⟨enc, by
+      constructor
+      all_goals
+        nlinarith [henc.1, henc.2, h2p.1, h2p.2, hform, haux]⟩

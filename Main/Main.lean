@@ -167,7 +167,11 @@ def DownwardClosed (g: (V -> Bool) -> Prop) : Prop := ∀S S': V -> Bool, g S �
 
 -- why is this helpful? it generalizes the recursive step for chen, bipartite, clique, multipartite and others
 
--- Himage is the most important part. I still didnt quite fully get what it meant
+-- You can project f on the auxiliaries in some conditions:
+-- 1. the condition on auxiliaries (g) is downward closed
+-- 2. true variables mapped to the auxiliaries they imply (h) give a new assignment Img for g, which is equivalent to the original assignment for f.
+-- (i.e. g means the same thing as f, but on the auxiliaries)
+-- => CNF of (var implies some aux) and (g aux) is an encoding of f
 theorem projectionLemma [DecidableEq V] (f : (Fin n -> Bool) -> Prop) (h : Fin n -> List (V)) (g : (V -> Bool) -> Prop) (phi : CNF (V ⊕ Y))
   (Hdc : DownwardClosed g)
   (Hphi : Encodes phi g)
